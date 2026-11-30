@@ -8,6 +8,6 @@ import { SocialLogin } from './social.js';
 @Module({
   controllers: [InteractionController],
   providers: [Database, OidcService, Accounts, Mailer, SocialLogin],
-  exports: [OidcService],
+  exports: [Database, OidcService],
 })
 export class AuthModule {}

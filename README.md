@@ -6,10 +6,11 @@ The NestJS service hosts ReelTone Auth, the streaming metadata API, and the Revi
 | --- | --- |
 | Auth and OpenID Connect | `/.well-known/openid-configuration`, with the existing issuer and auth URLs |
 | Reviews | `/reviews` for the Reviews API |
-| Streaming | `GET /api/stream/videos` and `GET /api/stream/videos/:id` |
+| Streaming | `GET /api/stream/home`, `/titles`, `/collections/:slug`, `/series/:slug`, and `/videos/:id` under `/api/stream` |
+| Studio | `/api/studio` for drafts, series membership, uploads, jobs, and publication |
 | Readiness | `/readyz` for Auth and `/reviews/readyz` for Reviews |
 
-The video API reads `streaming/mock_data.csv` and serves the supplied metadata and DASH manifest URLs. Restart the backend after updating the export. dash.js continues to fetch media directly from its CDN.
+PostgreSQL stores the catalog and publishing state. dash.js fetches DASH manifests and segments directly from Azure Blob Storage. The [media setup and API contract](streaming/README.md) covers Studio, Stream, and the transcoder.
 
 Auth is in `src/auth/`, Reviews is in `src/reviews/`, and the streaming API is in `src/streaming.ts`.
 

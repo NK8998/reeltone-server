@@ -48,11 +48,18 @@ if (reviewsEnabled) {
   }, express.json({ limit: '100kb' }));
 }
 
+const mediaWritePaths = ['/api/studio', '/api/internal/transcode'];
+server.use(mediaWritePaths, (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+}, express.json({ limit: '100kb' }));
+
 const protocol = app.get(OidcService).provider.callback();
 const uiPaths = new Set(['/', '/readyz', '/account', '/forgot-password', '/reset', '/reset-link.js', '/continue.js']);
 server.use((req, res, next) => {
   if (req.path === '/api/stream' || req.path.startsWith('/api/stream/') ||
-      req.path === '/reviews' || req.path.startsWith('/reviews/')) {
+      req.path === '/reviews' || req.path.startsWith('/reviews/') ||
+      mediaWritePaths.some((path) => req.path === path || req.path.startsWith(path + '/'))) {
     next();
     return;
   }
