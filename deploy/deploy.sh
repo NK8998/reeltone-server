@@ -17,7 +17,6 @@ if [[ -n $tls_email && ! $tls_email =~ ^[A-Za-z0-9_.+_-]+@[A-Za-z0-9.-]+$ ]]; th
   exit 1
 fi
 
-docker compose version
 install -d -m 0700 "$deploy_dir"
 exec 9>"$deploy_dir/deploy.lock"
 flock 9
@@ -36,6 +35,8 @@ if [[ ! -s $cert_dir/fullchain.pem || ! -s $cert_dir/privkey.pem ]]; then
     exit 1
   fi
 fi
+
+bash "$release_dir/ensure-docker.sh"
 
 export SERVER_IMAGE="$image"
 compose=(docker compose --env-file "$deploy_dir/.env" -f "$deploy_dir/compose.yml")
@@ -83,6 +84,7 @@ if ! "${compose[@]}" up -d --no-deps --wait --wait-timeout 120 server; then
 fi
 
 packages=()
+if ! command -v curl >/dev/null; then packages+=(curl); fi
 if ! command -v nginx >/dev/null; then packages+=(nginx); fi
 if [[ ! -s $cert_dir/fullchain.pem || ! -s $cert_dir/privkey.pem ]] && ! command -v certbot >/dev/null; then
   packages+=(certbot)

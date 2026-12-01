@@ -28,6 +28,7 @@ jobs:
           [[ "$HUB_REPO" =~ ^[a-z0-9][a-z0-9._-]*$ ]]
           [[ "$VM_PLATFORM" == linux/amd64 || "$VM_PLATFORM" == linux/arm64 ]]
           bash -n deploy/deploy.sh
+          bash -n deploy/ensure-docker.sh
       - uses: docker/login-action@v4
         with:
           username: ${{ env.HUB_USER }}
@@ -83,7 +84,7 @@ jobs:
           directory=$("${ssh_vm[@]}" 'mktemp -d /tmp/reeltone-release.XXXXXXXX')
           [[ "$directory" =~ ^/tmp/reeltone-release\.[A-Za-z0-9]{8}$ ]]
           bundle="$directory"
-          scp -P "$SSH_PORT" "${options[@]}" deploy/{deploy.sh,compose.yml,provision.sql,nginx-http.conf,nginx-https.conf} "$target:$bundle/"
+          scp -P "$SSH_PORT" "${options[@]}" deploy/{deploy.sh,ensure-docker.sh,compose.yml,provision.sql,nginx-http.conf,nginx-https.conf} "$target:$bundle/"
           if [[ -n "$INITIAL_ENV" ]] && ! "${ssh_vm[@]}" 'sudo -n test -s /opt/reeltone-backend/.env'; then
             printf '%s\n' "$INITIAL_ENV" > "$credentials/initial.env"
             scp -P "$SSH_PORT" "${options[@]}" "$credentials/initial.env" "$target:$bundle/"

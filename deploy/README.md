@@ -4,7 +4,7 @@ Run **Deploy ReelTone server** manually from the server repository's GitHub Acti
 
 ## First release
 
-1. Use an Ubuntu or Debian Linux VM with Docker Engine, the Docker Compose plugin, and a deployment user that can use non-interactive `sudo`. The deployment installs Nginx and Certbot if needed.
+1. Use a supported Ubuntu or Debian Linux VM with systemd and a deployment user that can use non-interactive `sudo`. The deployment installs Docker Engine and the Compose plugin from Docker's APT repository when needed. It also installs Nginx and Certbot if needed.
 2. Point `server.reeltone.online` at the server VM's public IP. Allow the deployment runner to reach SSH and allow TCP ports 80 and 443 for the public endpoint and certificate challenges. Compose publishes the API on the VM's loopback port 3000. PostgreSQL is reachable on the Docker database network.
 3. Fill out [production.env.example](production.env.example) and paste the whole file into the GitHub secret `REELTONE_PRODUCTION_ENV` for the first deployment, or provision `/opt/reeltone-backend/.env` on the VM with root-only permissions. The VM keeps its existing environment on later releases. Keep the database passwords and OIDC signing keys stable across deploys.
 4. Configure the Vercel projects using the settings below. Allow the Stream and Studio origins in Azure Blob CORS as needed for upload and playback. The Reviews API is enabled by default and requires `TMDB_API_KEY` in production.
