@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
 import type { ClientMetadata, Configuration } from 'oidc-provider';
+import { registerReeltoneClients } from './production-clients.js';
 
 function required(name: string) {
   const value = process.env[name];
@@ -35,6 +36,9 @@ if (!jwks?.keys.some((key) => typeof key.kid === 'string' && 'd' in key)) {
 }
 const registeredClients = json(process.env.OIDC_CLIENTS ?? '[]', 'OIDC_CLIENTS');
 if (!Array.isArray(registeredClients)) throw new Error('OIDC_CLIENTS must be a JSON array');
+const reeltoneClients = process.env.REGISTER_REELTONE_ONLINE_CLIENTS === '1'
+  ? registerReeltoneClients(registeredClients)
+  : undefined;
 const clients = registeredClients.map((value: ClientMetadata): ClientMetadata => {
   if (!value.client_id || !value.redirect_uris?.length) throw new Error('Each client needs a client ID and redirect URI');
   if (production && (value.token_endpoint_auth_method !== 'client_secret_basic' ||
@@ -100,6 +104,7 @@ export const config = {
   secret,
   jwks,
   clients,
+  reeltoneClients,
   applications,
   mailFrom: required('MAIL_FROM'),
   smtp: smtpTransport(),

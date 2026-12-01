@@ -12,6 +12,10 @@ export class ReviewsMembersController {
     @Inject(ReviewsDatabase) private readonly db: ReviewsDatabase,
   ) {}
 
+  @Post('me')
+  @HttpCode(200)
+  enroll(@Req() req: Request) { return this.auth.enroll(req); }
+
   private async members(user: string | null) {
     const { rows } = await this.db.query(`SELECT m.id, m.user_id, m.username, m.pfp_url, m.joined_at,
       EXISTS(SELECT 1 FROM followers f WHERE f.followed_id = m.user_id AND f.follower_id = $1) AS is_following

@@ -1,0 +1,114 @@
+name: reeltone-backend
+
+x-auth-database: &auth-database
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGDATABASE: reeltone_auth
+  PGUSER: reeltone_auth
+  PGPASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+
+x-reviews-database: &reviews-database
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGDATABASE: reeltone_reviews
+  PGUSER: reeltone_reviews
+  PGPASSWORD: ${REVIEWS_DB_PASSWORD:?Set REVIEWS_DB_PASSWORD in .env}
+
+x-release: &release
+  image: ${SERVER_IMAGE:?Set the server release image}
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=24
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [database]
+
+  provision-db:
+    image: postgres:17
+    environment:
+      PGHOST: postgres
+      PGDATABASE: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      REVIEWS_DB_PASSWORD: ${REVIEWS_DB_PASSWORD:?Set REVIEWS_DB_PASSWORD in .env}
+    command: ["psql", "-X", "--set=ON_ERROR_STOP=1", "--file=/provision.sql"]
+    volumes:
+      - ./provision.sql:/provision.sql:ro
+    networks: [database]
+
+  migrate-auth:
+    <<: *release
+    command: ["npm", "run", "migration:deploy"]
+    environment: *auth-database
+    networks: [database]
+
+  migrate-reviews:
+    <<: *release
+    command: ["npm", "run", "migration:reviews"]
+    environment: *reviews-database
+    networks: [database]
+
+  server:
+    <<: *release
+    init: true
+    restart: unless-stopped
+    env_file: ./.env
+    environment:
+      <<: *auth-database
+      REVIEWS_PGHOST: postgres
+      REVIEWS_PGPORT: "5432"
+      REVIEWS_PGDATABASE: reeltone_reviews
+      REVIEWS_PGUSER: reeltone_reviews
+      REVIEWS_PGPASSWORD: ${REVIEWS_DB_PASSWORD:?Set REVIEWS_DB_PASSWORD in .env}
+      NODE_ENV: production
+      APP_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      AUTH_ISSUER: https://server.reeltone.online
+      AUTH_TRUST_PROXY: "1"
+      REGISTER_REELTONE_ONLINE_CLIENTS: "1"
+      STUDIO_OIDC_CLIENT_ID: ${STUDIO_OIDC_CLIENT_ID:-studio}
+      NODE_OPTIONS: --max-old-space-size=192
+      UV_THREADPOOL_SIZE: "2"
+    extra_hosts:
+      - "server.reeltone.online:host-gateway"
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const paths = process.env.REVIEWS_ENABLED === '0' ? ['/readyz'] : ['/readyz', '/reviews/readyz']; Promise.all(paths.map(path => fetch('http://127.0.0.1:3000' + path))).then(responses => { if (responses.some(response => !response.ok)) process.exit(1); }).catch(() => process.exit(1));"
+      interval: 5s
+      timeout: 3s
+      retries: 18
+    networks: [database, outbound]
+
+networks:
+  database:
+    internal: true
+  outbound:
+
+volumes:
+  postgres-data:

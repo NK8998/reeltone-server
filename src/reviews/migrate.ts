@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { PoolClient } from 'pg';
-import { reviewsEnv } from './config.js';
+import { reviewsEnv } from './env.js';
 import { ReviewsDatabase } from './database.js';
 
 const directory = new URL('../../reviews/db/migrations/', import.meta.url);
@@ -14,7 +14,6 @@ const tables = {
   watched: 'id user_id film_id film_title film_poster watched_at',
   followers: 'id follower_id followed_id followed_at',
 };
-const sessions = { reviews_sessions: 'token_hash profile expires_at' };
 const userIds = new Set(['user_id', 'follower_id', 'followed_id']);
 
 async function importSqlite(
@@ -68,9 +67,8 @@ async function configuredFile(key: string) {
   if (path && (await stat(path).catch(() => undefined))?.isFile()) return path;
 }
 
-const { values } = parseArgs({ options: { sqlite: { type: 'string' }, 'sqlite-sessions': { type: 'string' } } });
+const { values } = parseArgs({ options: { sqlite: { type: 'string' } } });
 const legacy = values.sqlite ?? await configuredFile('REVIEWS_LEGACY_SQLITE_FILE');
-const legacySessions = values['sqlite-sessions'] ?? await configuredFile('REVIEWS_LEGACY_SESSIONS_FILE');
 const db = new ReviewsDatabase(true);
 try {
   const files = (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort();
@@ -86,7 +84,6 @@ try {
       console.log(`Applied ${file}`);
     }
     if (legacy) await importSqlite(client, legacy, tables, 'legacy-sqlite-reviews-v1');
-    if (legacySessions) await importSqlite(client, legacySessions, sessions, 'legacy-sqlite-sessions-v1');
   });
 } finally {
   await db.end();

@@ -50,6 +50,8 @@ Auth uses the provider's OAuth `state` to find the original OIDC request and ret
 
 ## Deploy
 
-Build the server image from this repository and configure the [production Compose stack](../reeltone-util/README.md#production). Provide `AUTH_SECRET`, `AUTH_JWKS` (private JSON key set), `MAIL_FROM`, and `OIDC_CLIENTS` through the production runtime environment. Configure mail with `SMTP_URL` or with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASS`. A nonempty `SMTP_URL` takes precedence. Keep the signing keys and cookie secret stable across container replacements. Use a distinct client secret for each production application.
+For the Azure backend at `server.reeltone.online`, use the [production deployment workflow](deploy/README.md).
+
+For the shared stack, build the server image from this repository and configure the [production Compose stack](../reeltone-util/README.md#production). Provide `AUTH_SECRET`, `AUTH_JWKS` (private JSON key set), `MAIL_FROM`, and `OIDC_CLIENTS` through the production runtime environment. Configure mail with `SMTP_URL` or with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASS`. A nonempty `SMTP_URL` takes precedence. Keep the signing keys and cookie secret stable across container replacements. Use a distinct client secret for each production application.
 
 Register exact production callback URLs in `OIDC_CLIENTS`. Production clients use `client_secret_basic`, and all clients use authorization code flow with S256 PKCE. Applications discover Auth from `https://auth.reeltone.site/.well-known/openid-configuration` and enforce their own permissions. A password reset revokes the affected Auth sessions and tokens. Downstream applications own revocation of their own session cookies.

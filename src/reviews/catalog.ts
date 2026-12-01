@@ -210,7 +210,7 @@ export class ReviewsCatalogController {
   @Get('readyz')
   async ready(@Res({ passthrough: true }) res: Response) {
     try {
-      await this.db.query('SELECT 1 FROM reviews_sessions LIMIT 1');
+      await this.db.query('SELECT 1 FROM members LIMIT 1');
       return { status: 'ready' };
     } catch {
       res.status(503);

@@ -1,0 +1,99 @@
+name: Deploy ReelTone server
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reeltone-backend-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+      HUB_REPO: ${{ vars.DOCKERHUB_REPOSITORY || 'reeltone-server' }}
+      VM_PLATFORM: ${{ vars.VM_PLATFORM || 'linux/amd64' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate release settings
+        run: |
+          [[ "$HUB_USER" =~ ^[a-z0-9][a-z0-9_-]*$ ]]
+          [[ "$HUB_REPO" =~ ^[a-z0-9][a-z0-9._-]*$ ]]
+          [[ "$VM_PLATFORM" == linux/amd64 || "$VM_PLATFORM" == linux/arm64 ]]
+          bash -n deploy/deploy.sh
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ env.HUB_USER }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/setup-qemu-action@v4
+        if: env.VM_PLATFORM == 'linux/arm64'
+      - uses: docker/setup-buildx-action@v4
+      - name: Build and push the server
+        id: image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: runtime
+          platforms: ${{ env.VM_PLATFORM }}
+          push: true
+          tags: ${{ env.HUB_USER }}/${{ env.HUB_REPO }}:${{ github.sha }}
+      - name: Deploy to Azure over SSH
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          SSH_HOST: ${{ vars.VM_SSH_HOST }}
+          SSH_USER: ${{ vars.VM_SSH_USER }}
+          SSH_PORT: ${{ vars.VM_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.VM_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VM_SSH_KNOWN_HOSTS }}
+          HUB_PULL_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+          INITIAL_ENV: ${{ secrets.REELTONE_PRODUCTION_ENV }}
+          TLS_EMAIL: ${{ vars.CERTBOT_EMAIL }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$SSH_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          if [[ -n "$TLS_EMAIL" ]]; then [[ "$TLS_EMAIL" =~ ^[A-Za-z0-9_.+_-]+@[A-Za-z0-9.-]+$ ]]; fi
+          umask 077
+          credentials=$(mktemp -d)
+          printf '%s\n' "$SSH_KEY" > "$credentials/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$credentials/known_hosts"
+          options=(-i "$credentials/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
+            -o ConnectTimeout=15 -o "UserKnownHostsFile=$credentials/known_hosts")
+          target="$SSH_USER@$SSH_HOST"
+          ssh_vm=(ssh -T -p "$SSH_PORT" "${options[@]}" "$target")
+          bundle=
+          cleanup() {
+            if [[ -n "$bundle" ]]; then
+              "${ssh_vm[@]}" "rm -rf -- '$bundle'" || true
+            fi
+            rm -f -- "$credentials/key" "$credentials/known_hosts" "$credentials/initial.env"
+            rmdir -- "$credentials"
+          }
+          trap cleanup EXIT
+          directory=$("${ssh_vm[@]}" 'mktemp -d /tmp/reeltone-release.XXXXXXXX')
+          [[ "$directory" =~ ^/tmp/reeltone-release\.[A-Za-z0-9]{8}$ ]]
+          bundle="$directory"
+          scp -P "$SSH_PORT" "${options[@]}" deploy/{deploy.sh,compose.yml,provision.sql,nginx-http.conf,nginx-https.conf} "$target:$bundle/"
+          if [[ -n "$INITIAL_ENV" ]] && ! "${ssh_vm[@]}" 'sudo -n test -s /opt/reeltone-backend/.env'; then
+            printf '%s\n' "$INITIAL_ENV" > "$credentials/initial.env"
+            scp -P "$SSH_PORT" "${options[@]}" "$credentials/initial.env" "$target:$bundle/"
+          fi
+          image="$HUB_USER/$HUB_REPO@$IMAGE_DIGEST"
+          printf '%s\n' "$HUB_PULL_TOKEN" | "${ssh_vm[@]}" "sudo -n bash '$bundle/deploy.sh' '$image' '$HUB_USER' '$TLS_EMAIL'"
+      - name: Verify the public endpoint
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --connect-timeout 5 --max-time 15 \
+            https://server.reeltone.online/readyz
+          curl --fail --silent --show-error --connect-timeout 5 --max-time 15 \
+            https://server.reeltone.online/.well-known/openid-configuration \
+            | jq -e '.issuer == "https://server.reeltone.online"'

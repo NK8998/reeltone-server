@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { config } from '../auth/config.js';
 import { Database } from '../auth/db.js';
 import { OidcService } from '../auth/oidc.js';
 
@@ -21,7 +22,7 @@ export class StudioAccess implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext) {
-    const clientId = process.env.STUDIO_OIDC_CLIENT_ID;
+    const clientId = config.reeltoneClients?.STUDIO?.id ?? process.env.STUDIO_OIDC_CLIENT_ID;
     if (!clientId) throw new ServiceUnavailableException('Studio sign-in is not configured');
     const credential = bearer(context.switchToHttp().getRequest<Request>());
     const token = await this.oidc.provider.AccessToken.find(credential);

@@ -1,6 +1,6 @@
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import pg, { type PoolClient } from 'pg';
-import { reviewsDatabaseConfig } from './config.js';
+import { reviewsDatabaseConfig } from './env.js';
 
 @Injectable()
 export class ReviewsDatabase extends pg.Pool implements OnApplicationShutdown {

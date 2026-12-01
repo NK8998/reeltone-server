@@ -2,6 +2,7 @@ import { Body, Controller, Get, Inject, Post, Query, Req } from '@nestjs/common'
 import type { Request } from 'express';
 import { ReviewsAuth } from './auth.js';
 import { ReviewsCatalog } from './catalog.js';
+import { loadReviewsConfig } from './config.js';
 import { lockInteraction, ReviewsDatabase } from './database.js';
 import { fail, numericId, requiredText } from './http.js';
 
@@ -25,6 +26,8 @@ function ratingValue(value: unknown) {
 
 @Controller('reviews/film')
 export class ReviewsFilmController {
+  private readonly adminIds = loadReviewsConfig().adminIds;
+
   constructor(
     @Inject(ReviewsAuth) private readonly auth: ReviewsAuth,
     @Inject(ReviewsDatabase) private readonly db: ReviewsDatabase,
@@ -114,7 +117,7 @@ export class ReviewsFilmController {
   async deleteReview(@Req() req: Request, @Body() body: BodyData | undefined) {
     const { id: user } = await this.auth.requireViewer(req);
     const id = numericId(body?.review_id, 'Missing user_id or review_id.');
-    const admin = this.auth.config.adminIds.has(user);
+    const admin = this.adminIds.has(user);
     const { rowCount } = await this.db.query('DELETE FROM reviews WHERE id = $1 AND ($2 OR user_id = $3)', [id, admin, user]);
     const message = !rowCount ? 'Review not found.' : admin ? 'Review deleted by admin.' : 'Review deleted.';
     return { message: { message } };
