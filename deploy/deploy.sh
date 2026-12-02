@@ -21,12 +21,9 @@ install -d -m 0700 "$deploy_dir"
 exec 9>"$deploy_dir/deploy.lock"
 flock 9
 
-if [[ ! -s $deploy_dir/.env ]]; then
-  if [[ ! -s $release_dir/initial.env ]]; then
-    echo "Add $deploy_dir/.env or set REELTONE_PRODUCTION_ENV for this first deploy." >&2
-    exit 1
-  fi
-  install -m 0600 "$release_dir/initial.env" "$deploy_dir/.env"
+if [[ ! -s $deploy_dir/.env && ! -s $release_dir/initial.env ]]; then
+  echo "Add $deploy_dir/.env or set REELTONE_PRODUCTION_ENV for this first deploy." >&2
+  exit 1
 fi
 
 if [[ ! -s $cert_dir/fullchain.pem || ! -s $cert_dir/privkey.pem ]]; then
@@ -37,6 +34,17 @@ if [[ ! -s $cert_dir/fullchain.pem || ! -s $cert_dir/privkey.pem ]]; then
 fi
 
 bash "$release_dir/ensure-docker.sh"
+
+if [[ -s $release_dir/initial.env ]]; then
+  if [[ ! -s $deploy_dir/.env ]]; then
+    install -m 0600 "$release_dir/initial.env" "$deploy_dir/.env"
+  elif [[ ! -s $deploy_dir/release.env ]]; then
+    postgres_volumes=$(docker volume ls --quiet --filter name=reeltone-backend_postgres-data)
+    if [[ -z $postgres_volumes ]]; then
+      install -m 0600 "$release_dir/initial.env" "$deploy_dir/.env"
+    fi
+  fi
+fi
 
 export SERVER_IMAGE="$image"
 compose=(docker compose --env-file "$deploy_dir/.env" -f "$deploy_dir/compose.yml")

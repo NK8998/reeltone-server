@@ -85,7 +85,7 @@ jobs:
           [[ "$directory" =~ ^/tmp/reeltone-release\.[A-Za-z0-9]{8}$ ]]
           bundle="$directory"
           scp -P "$SSH_PORT" "${options[@]}" deploy/{deploy.sh,ensure-docker.sh,compose.yml,provision.sql,nginx-http.conf,nginx-https.conf} "$target:$bundle/"
-          if [[ -n "$INITIAL_ENV" ]] && ! "${ssh_vm[@]}" 'sudo -n test -s /opt/reeltone-backend/.env'; then
+          if [[ -n "$INITIAL_ENV" ]] && ! "${ssh_vm[@]}" 'sudo -n test -s /opt/reeltone-backend/.env && sudo -n test -s /opt/reeltone-backend/release.env'; then
             printf '%s\n' "$INITIAL_ENV" > "$credentials/initial.env"
             scp -P "$SSH_PORT" "${options[@]}" "$credentials/initial.env" "$target:$bundle/"
           fi

@@ -6,7 +6,7 @@ Run **Deploy ReelTone server** manually from the server repository's GitHub Acti
 
 1. Use a supported Ubuntu or Debian Linux VM with systemd and a deployment user that can use non-interactive `sudo`. The deployment installs Docker Engine and the Compose plugin from Docker's APT repository when needed. It also installs Nginx and Certbot if needed.
 2. Point `server.reeltone.online` at the server VM's public IP. Allow the deployment runner to reach SSH and allow TCP ports 80 and 443 for the public endpoint and certificate challenges. Compose publishes the API on the VM's loopback port 3000. PostgreSQL is reachable on the Docker database network.
-3. Fill out [production.env.example](production.env.example) and paste the whole file into the GitHub secret `REELTONE_PRODUCTION_ENV` for the first deployment, or provision `/opt/reeltone-backend/.env` on the VM with root-only permissions. The VM keeps its existing environment on later releases. Keep the database passwords and OIDC signing keys stable across deploys.
+3. Fill out [production.env.example](production.env.example) and paste the whole file into the GitHub secret `REELTONE_PRODUCTION_ENV` for the first deployment, or provision `/opt/reeltone-backend/.env` on the VM with root-only permissions. A first deployment that fails before creating the PostgreSQL volume can retry with the corrected GitHub secret. After the volume exists, make configuration changes on the VM and keep the database passwords and OIDC signing keys stable across deploys.
 4. Configure the Vercel projects using the settings below. Allow the Stream and Studio origins in Azure Blob CORS as needed for upload and playback. The Reviews API is enabled by default and requires `TMDB_API_KEY` in production.
 
 ### Server environment
@@ -48,7 +48,7 @@ For Stream and Studio, set `REELTONE_SERVER_URL` to `https://server.reeltone.onl
 | `DOCKERHUB_PULL_TOKEN` | Optional read token for the VM when the image is private |
 | `VM_SSH_PRIVATE_KEY` | SSH key for the deployment account |
 | `VM_SSH_KNOWN_HOSTS` | Verified host key entry for the VM, including the port for a nonstandard port |
-| `REELTONE_PRODUCTION_ENV` | First-deploy environment when the VM still needs its `.env` file |
+| `REELTONE_PRODUCTION_ENV` | First-deploy environment, including retries before PostgreSQL is provisioned |
 
 The project uses the `reeltone-backend_postgres-data` Docker volume. The first release creates it and provisions the databases. Later releases reuse it and apply pending migrations before replacing the API container. Keep Docker's volume data on persistent disk and back up both databases. On the 1 GB VM, the deployment sets PostgreSQL shared buffers to 64 MB and bounds Node's old-space heap. Observe memory while testing real Auth and API traffic.
 
