@@ -2,6 +2,9 @@ name: Deploy ReelTone server
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prod.yml']
 
 permissions:
   contents: read
@@ -12,6 +15,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Run ReelTone production deployment for 68d0ff4 once'
     runs-on: ubuntu-latest
     environment: production
     env:
