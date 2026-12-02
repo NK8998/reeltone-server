@@ -11,7 +11,7 @@
     "dev": "node --watch --env-file-if-exists=.env --import tsx src/main.ts",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "migration:deploy": "node --env-file-if-exists=.env dist/auth/migrate.js",
-    "migration:reviews": "node dist/reviews/migrate.js",
+    "migration:reviews": "node --env-file-if-exists=.env dist/reviews/migrate.js",
     "keys:generate": "node scripts/generate-keys.mjs",
     "preview": "node --env-file-if-exists=.env scripts/oidc-preview.mjs",
     "media:import": "node --env-file-if-exists=.env scripts/import-catalog.mjs",

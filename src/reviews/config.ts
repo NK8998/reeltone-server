@@ -1,7 +1,6 @@
 import { config as authConfig } from '../auth/config.js';
-import { reviewsEnv } from './env.js';
 
-const value = (key: string) => reviewsEnv(key)?.trim() || undefined;
+const value = (key: string) => process.env[key]?.trim() || undefined;
 const origin = (input: string) => {
   const url = new URL(input);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
@@ -10,7 +9,7 @@ const origin = (input: string) => {
   return url.origin;
 };
 
-export const reviewsEnabled = reviewsEnv('REVIEWS_ENABLED') !== '0';
+export const reviewsEnabled = process.env.REVIEWS_ENABLED !== '0';
 
 export function loadReviewsConfig() {
   const registered = authConfig.reeltoneClients?.REVIEWS;

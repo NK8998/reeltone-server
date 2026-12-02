@@ -16,7 +16,7 @@ Auth is in `src/auth/`, Reviews is in `src/reviews/`, and the streaming API is i
 
 ## Run locally
 
-The [workspace Compose stack](../reeltone-util/README.md#local-development) builds the backend, provisions both PostgreSQL databases, and starts the Reviews and Stream frontends. For a new checkout, create `.env` from `.env.example`, configure the auth keys with `npm run keys:generate`, and create `reviews/.env` from its example. Keep existing local keys and client credentials when switching to this checkout.
+The [workspace Compose stack](../reeltone-util/README.md#local-development) builds the backend, provisions both PostgreSQL databases, and starts the Reviews and Stream frontends. For a new checkout, create `.env` from `.env.example` and configure the auth keys with `npm run keys:generate`. Keep existing local keys and client credentials when switching to this checkout.
 
 To run the backend on the host, use Node.js 24 and an initialized database stack:
 
@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Auth reads the root `.env`. Reviews reads `reviews/.env`, and container deployments can supply its database settings as `REVIEWS_PGHOST`, `REVIEWS_PGPORT`, `REVIEWS_PGDATABASE`, `REVIEWS_PGUSER` and `REVIEWS_PGPASSWORD`. After `npm run build`, apply migrations with `npm run migration:deploy` for Auth and `npm run migration:reviews` for Reviews using their respective database credentials. Use `REVIEWS_ENABLED=0` for an auth-only development session.
+Auth and Reviews read the root `.env`. Use `PG*` settings for the Auth database and `REVIEWS_PG*` settings for the Reviews database. After `npm run build`, run `npm run migration:deploy` for Auth and `npm run migration:reviews` for Reviews. Use `REVIEWS_ENABLED=0` for an auth-only development session.
 
 Set `SMTP_USER` and `SMTP_PASS` to your SMTP2GO SMTP credentials. Auth uses `mail.smtp2go.com:587` with STARTTLS and sends sign-up codes and password reset links from `MAIL_FROM`. Use a sender or domain verified in SMTP2GO. For local testing with codes printed in the Auth terminal, set `MAIL_TRANSPORT=console`. [SMTP2GO SMTP relay settings](https://developers.smtp2go.com/docs/smtp-relay)
 

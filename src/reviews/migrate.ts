@@ -1,7 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { PoolClient } from 'pg';
-import { reviewsEnv } from './env.js';
 import { ReviewsDatabase } from './database.js';
 
 const directory = new URL('../../reviews/db/migrations/', import.meta.url);
@@ -63,7 +62,7 @@ async function importSqlite(
 }
 
 async function configuredFile(key: string) {
-  const path = reviewsEnv(key);
+  const path = process.env[key];
   if (path && (await stat(path).catch(() => undefined))?.isFile()) return path;
 }
 
