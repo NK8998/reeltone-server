@@ -6,6 +6,7 @@ COPY package*.json ./
 RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
+COPY public/auth ./public/auth
 COPY migrations ./migrations
 COPY streaming ./streaming
 COPY reviews/db/migrations ./reviews/db/migrations
@@ -23,6 +24,7 @@ FROM base AS runtime
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /app/package*.json ./
 COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/public/auth ./public/auth
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/migrations ./migrations
 COPY --from=build --chown=node:node /app/streaming ./streaming

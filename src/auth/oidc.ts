@@ -4,6 +4,7 @@ import { logEvent } from '../logging.js';
 import { allowsClient, clientApplication, type AccountRole } from './access.js';
 import { config } from './config.js';
 import { Database } from './db.js';
+import { page } from './views.js';
 
 const oauthErrors = new Set([
   'access_denied', 'invalid_client', 'invalid_grant', 'invalid_request', 'invalid_redirect_uri',
@@ -78,7 +79,23 @@ export class OidcService {
       responseTypes: ['code'],
       features: {
         devInteractions: { enabled: false },
-        rpInitiatedLogout: { enabled: true },
+        rpInitiatedLogout: {
+          enabled: true,
+          logoutSource(ctx, form) {
+            ctx.body = page('Sign out of ReelTone?', form + '<div class="actions">'
+              + '<button class="button" type="submit" form="op.logoutForm" name="logout" value="yes">Sign out</button>'
+              + '<button class="button button-secondary" type="submit" form="op.logoutForm">Stay signed in</button></div>',
+              { description: 'This ends your shared ReelTone sign-in session.' });
+          },
+          postLogoutSuccessSource(ctx) {
+            ctx.body = page('Signed out of ReelTone', '<a class="button" href="/">Open ReelTone apps</a>');
+          },
+        },
+      },
+      renderError(ctx) {
+        ctx.type = 'html';
+        ctx.body = page('Could not continue', '<a class="button" href="/">Open ReelTone apps</a>',
+          { description: 'Return to your ReelTone app and try again.' });
       },
       interactions: { url: (_ctx, interaction) => `/interaction/${interaction.uid}` },
       scopes: ['openid', 'profile', 'email'],

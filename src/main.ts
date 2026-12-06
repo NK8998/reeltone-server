@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import express from 'express';
 import helmet from 'helmet';
+import { fileURLToPath } from 'node:url';
 import { config } from './auth/config.js';
 import { AuthModule } from './auth/module.js';
 import { OidcService } from './auth/oidc.js';
@@ -22,6 +23,9 @@ server.use(logRequest);
 server.use(helmet({
   contentSecurityPolicy: { directives: { upgradeInsecureRequests: config.secure ? [] : null } },
   referrerPolicy: { policy: 'no-referrer' },
+}));
+server.use('/auth-assets', express.static(fileURLToPath(new URL('../public/auth/', import.meta.url)), {
+  index: false, fallthrough: false, maxAge: '1h',
 }));
 const app = await NestFactory.create(AppModule, new ExpressAdapter(server), { bodyParser: false });
 app.enableShutdownHooks();
