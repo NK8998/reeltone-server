@@ -48,6 +48,7 @@ export class SocialLogin {
     const nonce = provider === 'google' ? oauth.randomNonce() : null;
     const params = {
       redirect_uri: this.callback(provider),
+      prompt: 'select_account',
       state,
       code_challenge: await oauth.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
