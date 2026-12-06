@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { config } from './auth/config.js';
 import { AuthModule } from './auth/module.js';
 import { OidcService } from './auth/oidc.js';
+import { logEvent, logRequest } from './logging.js';
 import { loadReviewsConfig, reviewsEnabled } from './reviews/config.js';
 import { ReviewsModule } from './reviews/module.js';
 import { StreamingModule } from './streaming.js';
@@ -17,6 +18,7 @@ class AppModule {}
 const server = express();
 server.disable('x-powered-by');
 if (config.trustProxy) server.set('trust proxy', 1);
+server.use(logRequest);
 server.use(helmet({
   contentSecurityPolicy: { directives: { upgradeInsecureRequests: config.secure ? [] : null } },
   referrerPolicy: { policy: 'no-referrer' },
@@ -41,6 +43,7 @@ if (reviewsEnabled) {
       }
     }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin !== reviews.origin) {
+      logEvent('reviews.origin_rejected', { requestId: res.getHeader('X-Request-ID') as string }, 'warn');
       res.status(403).json({ error: 'Invalid request origin' });
       return;
     }

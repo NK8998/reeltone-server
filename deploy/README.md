@@ -54,6 +54,10 @@ The project uses the `reeltone-backend_postgres-data` Docker volume. The first r
 
 The deployment installs a managed Nginx site for `server.reeltone.online`, serves or obtains its TLS certificate, and checks the local HTTPS proxy. GitHub Actions also checks the public health endpoint and OIDC issuer after the SSH step.
 
+The server container logs HTTP requests and OpenID events in production. On the VM, use `sudo docker logs --since 15m --follow reeltone-backend-server-1`. For a Reviews sign-in failure, search the Reviews Vercel runtime logs for `reviews.signin_failed`. When present, `backendRequestId` matches the server log's `requestId`.
+
+The provisioning and migration services use the `maintenance` Compose profile. A plain `docker compose up` starts the app and PostgreSQL. The workflow explicitly runs the one-shot services by default. For an app-only release on an already provisioned VM, clear **Run database provisioning and migrations** when dispatching the workflow.
+
 ## Queue and transcoder access
 
 Create the `transcode` queue in the Azure Storage account in **South Africa North**. Use the same account and queue name in both applications. The queue endpoint is `https://<account>.queue.core.windows.net/transcode`. Each VM authenticates directly to Azure with its own managed identity.

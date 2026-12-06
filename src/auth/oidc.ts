@@ -1,7 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Provider, errors, type Adapter, type AdapterPayload } from 'oidc-provider';
+import { Provider, errors, type Adapter, type AdapterPayload, type KoaContextWithOIDC } from 'oidc-provider';
+import { logEvent } from '../logging.js';
 import { config } from './config.js';
 import { Database } from './db.js';
+
+const oauthErrors = new Set([
+  'access_denied', 'invalid_client', 'invalid_grant', 'invalid_request', 'invalid_redirect_uri',
+  'invalid_scope', 'invalid_token', 'login_required', 'interaction_required', 'unauthorized_client',
+  'unsupported_grant_type', 'unsupported_response_type', 'server_error',
+]);
+
+function logOidc(event: string, ctx: KoaContextWithOIDC, error?: Error) {
+  const code = error instanceof errors.OIDCProviderError && oauthErrors.has(error.error) ? error.error : undefined;
+  logEvent(event, {
+    requestId: ctx.res.getHeader('X-Request-ID') as string | undefined,
+    clientId: ctx.oidc.client?.clientId,
+    reason: error ? code ?? 'unexpected_error' : undefined,
+  }, event === 'oidc.server_error' ? 'error' : error ? 'warn' : 'info');
+}
 
 class PostgresAdapter implements Adapter {
   constructor(private readonly db: Database, private readonly model: string) {}
@@ -96,6 +112,10 @@ export class OidcService {
         };
       },
     });
+    this.provider.on('authorization.error', (ctx, error) => logOidc('oidc.authorization_failed', ctx, error));
+    this.provider.on('grant.error', (ctx, error) => logOidc('oidc.token_failed', ctx, error));
+    this.provider.on('grant.success', (ctx) => logOidc('oidc.token_issued', ctx));
+    this.provider.on('server_error', (ctx, error) => logOidc('oidc.server_error', ctx, error));
     (this.provider as unknown as { proxy: boolean }).proxy = config.trustProxy;
   }
 }

@@ -43,6 +43,7 @@ services:
     networks: [database]
 
   provision-db:
+    profiles: [maintenance]
     image: postgres:17
     environment:
       PGHOST: postgres
@@ -57,12 +58,14 @@ services:
     networks: [database]
 
   migrate-auth:
+    profiles: [maintenance]
     <<: *release
     command: ["npm", "run", "migration:deploy"]
     environment: *auth-database
     networks: [database]
 
   migrate-reviews:
+    profiles: [maintenance]
     <<: *release
     command: ["npm", "run", "migration:reviews"]
     environment: *reviews-database
@@ -72,6 +75,11 @@ services:
     <<: *release
     init: true
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
     env_file: ./.env
     environment:
       <<: *auth-database

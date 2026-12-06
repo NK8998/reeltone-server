@@ -2,6 +2,7 @@ import { BadRequestException, Controller, Get, HttpCode, Inject, Post, Req, Res 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import type { Provider } from 'oidc-provider';
+import { logEvent } from '../logging.js';
 import { Accounts, field, FormError, newPassword, normalizeEmail, readProfile, type Form, type SocialIdentity } from './accounts.js';
 import { config, digest } from './config.js';
 import { Database } from './db.js';
@@ -175,7 +176,7 @@ export class InteractionController {
       const name = provider === 'google' ? 'Google' : 'GitHub';
       this.continueView(res, `Continue to ${name}`, url);
     } catch (error) {
-      if (!(error instanceof FormError)) console.error('Could not start a social sign-in');
+      logEvent('auth.social_start_failed', { provider, requestId: res.getHeader('X-Request-ID') as string }, 'warn');
       this.signinView(res.status(400), uid, 'Could not start social sign-in. Try again.');
     }
   }
@@ -208,6 +209,7 @@ export class InteractionController {
       // The interaction cookie is scoped to this path.
       res.redirect(303, `/interaction/${attempt.interaction_id}/social/${provider}/return?${query}`);
     } catch (error) {
+      logEvent('auth.social_callback_failed', { provider, requestId: res.getHeader('X-Request-ID') as string }, 'warn');
       res.status(400).send(page('Could not continue sign-in', '<p>Return to your ReelTone app to try again.</p>', message(error)));
     }
   }
@@ -226,6 +228,7 @@ export class InteractionController {
         res.redirect(303, signupPath(uid, result.signup));
       }
     } catch (error) {
+      logEvent('auth.social_return_failed', { provider, requestId: res.getHeader('X-Request-ID') as string }, 'warn');
       this.signinView(res.status(400), uid, message(error));
     }
   }
