@@ -1,8 +1,11 @@
 import {
-  Body, Controller, Get, HttpCode, Inject, Module, Param, Patch, Post, Put, Query, UseGuards,
+  Body, Controller, Get, HttpCode, Inject, Module, Param, Patch, Post, Put, Query, Res, UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { AdminUsersController } from './admin/controller.js';
+import { AccountAdministration } from './admin/users.js';
 import { AuthModule } from './auth/module.js';
-import { StudioAccess, WorkerAccess } from './media/access.js';
+import { AdminAccess, StudioAccess, WorkerAccess, type StudioAccount } from './media/access.js';
 import { MediaAzure } from './media/azure.js';
 import { StudioCatalog } from './media/catalog.js';
 import { MediaCoordinator } from './media/coordinator.js';
@@ -43,6 +46,9 @@ class StudioController {
     @Inject(StudioCatalog) private readonly catalog: StudioCatalog,
     @Inject(MediaJobs) private readonly jobs: MediaJobs,
   ) {}
+
+  @Get('access')
+  access(@Res({ passthrough: true }) res: Response) { return { role: (res.locals.studioAccount as StudioAccount).role }; }
 
   @Get('titles')
   titles() { return this.catalog.titles(); }
@@ -141,7 +147,7 @@ class TranscodeController {
 
 @Module({
   imports: [AuthModule],
-  controllers: [StreamingController, StudioController, TranscodeController],
-  providers: [StudioCatalog, StreamCatalog, MediaJobs, MediaAzure, MediaCoordinator, StudioAccess, WorkerAccess],
+  controllers: [StreamingController, StudioController, TranscodeController, AdminUsersController],
+  providers: [StudioCatalog, StreamCatalog, MediaJobs, MediaAzure, MediaCoordinator, StudioAccess, WorkerAccess, AdminAccess, AccountAdministration],
 })
 export class StreamingModule {}

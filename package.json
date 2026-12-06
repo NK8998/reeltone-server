@@ -13,6 +13,7 @@
     "migration:deploy": "node --env-file-if-exists=.env dist/auth/migrate.js",
     "migration:reviews": "node --env-file-if-exists=.env dist/reviews/migrate.js",
     "keys:generate": "node scripts/generate-keys.mjs",
+    "admin:bootstrap": "node --env-file-if-exists=.env dist/admin/bootstrap.js",
     "preview": "node --env-file-if-exists=.env scripts/oidc-preview.mjs",
     "media:import": "node --env-file-if-exists=.env scripts/import-catalog.mjs",
     "test:media": "npm run build && node --test tests/media.integration.mjs"

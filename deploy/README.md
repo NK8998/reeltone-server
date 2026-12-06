@@ -31,6 +31,16 @@ For Stream and Studio, set `REELTONE_SERVER_URL` to `https://server.reeltone.onl
 
 `server.reeltone.online` hosts the OpenID provider. If `reeltone.online` later hosts its own sign-in flow, register that application's exact HTTPS callback as a separate client.
 
+### First Studio administrator
+
+Apply the Auth migration using the workflow’s database maintenance option before deploying the Studio admin UI. On the VM, promote an existing active ReelTone account by its verified email.
+
+```bash
+sudo docker exec reeltone-backend-server-1 node dist/admin/bootstrap.js --email you@example.com
+```
+
+Sign in to Studio with that account and open **Manage users** from the account menu. The bootstrap command is for the initial admin. After that, manage roles in Studio.
+
 ### GitHub production environment
 
 | Variable | Purpose |

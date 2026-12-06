@@ -35,7 +35,9 @@ export class ReviewsAuth {
       `SELECT a.id, a.username, a.first_name AS "firstName", a.last_name AS "lastName",
               a.profile_picture_url AS "imageUrl", e.email
        FROM accounts a JOIN account_emails e ON a.id = e.account_id AND e.is_primary
-       WHERE a.id = $1 AND a.status = 'active' AND e.verified_at IS NOT NULL`,
+       WHERE a.id = $1 AND a.status = 'active' AND e.verified_at IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM account_client_access access
+           WHERE access.account_id = a.id AND access.application = 'reviews' AND NOT access.allowed)`,
       [token.accountId],
     );
     if (!account) return null;

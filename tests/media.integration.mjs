@@ -38,12 +38,12 @@ test('Studio, queue retries, playback publication, and VM drain', async (t) => {
   const { rows: [account] } = await db.query(
     "INSERT INTO accounts (username, status) VALUES ($1, 'active') RETURNING id", [`media_${randomUUID().slice(0, 8)}`],
   );
-  async function accessToken(id) {
+  async function accessToken(id, accountId = account.id) {
     const client = await provider.Client.find(id);
-    const grant = new provider.Grant({ accountId: account.id, clientId: id });
+    const grant = new provider.Grant({ accountId, clientId: id });
     grant.addOIDCScope('openid');
     const grantId = await grant.save();
-    return new provider.AccessToken({ client, accountId: account.id, grantId, gty: 'authorization_code', scope: 'openid' }).save();
+    return new provider.AccessToken({ client, accountId, grantId, gty: 'authorization_code', scope: 'openid' }).save();
   }
   const studioToken = await accessToken('studio');
   const otherToken = await accessToken('other');
@@ -84,7 +84,22 @@ test('Studio, queue retries, playback publication, and VM drain', async (t) => {
   await request('GET', studioPath + '/titles', 401);
   await request('GET', studioPath + '/titles', 401, undefined, otherToken);
   await request('GET', studioPath + '/titles', 403, undefined, studioToken);
-  await db.query('INSERT INTO media.editors (account_id) VALUES ($1)', [account.id]);
+  await db.query("INSERT INTO account_client_access (account_id, application, allowed) VALUES ($1, 'studio', true)", [account.id]);
+  await request('GET', studioPath + '/admin/users', 403, undefined, studioToken);
+  const { rows: [admin] } = await db.query("INSERT INTO accounts (username, role) VALUES ($1, 'admin') RETURNING id", [`admin_${label}`]);
+  const adminToken = await accessToken('studio', admin.id);
+  const adminPath = studioPath + '/admin/users';
+  const detail = await request('GET', adminPath + '/' + account.id, 200, undefined, adminToken);
+  assert.equal(detail.clients.find(client => client.application === 'studio').allowed, true);
+  await request('PATCH', adminPath + '/' + admin.id, 409, { version: 0, role: 'user' }, adminToken);
+  const { rows: [target] } = await db.query('INSERT INTO accounts (username) VALUES ($1) RETURNING id', [`target_${label}`]);
+  const targetToken = await accessToken('studio', target.id);
+  await request('GET', studioPath + '/access', 403, undefined, targetToken);
+  await request('PATCH', adminPath + '/' + target.id, 200, { version: 0, clients: { studio: 'allow' } }, adminToken);
+  await request('GET', studioPath + '/access', 200, undefined, targetToken);
+  await request('PATCH', adminPath + '/' + target.id, 200, { version: 1, clients: { studio: 'deny' } }, adminToken);
+  await request('GET', studioPath + '/access', 401, undefined, targetToken);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM account_admin_events WHERE account_id = $1', [target.id])).rows[0].n, 2);
   await request('POST', `/api/internal/transcode/jobs/${randomUUID()}/claim`, 401, {}, studioToken);
 
   const studio = (method, path, status, body) => request(method, studioPath + path, status, body, studioToken);

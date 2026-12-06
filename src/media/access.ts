@@ -2,9 +2,9 @@ import {
   ForbiddenException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException,
   type CanActivate, type ExecutionContext,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { config } from '../auth/config.js';
+import { allowsClient, applicationClientId, type AccountRole, type AccountStatus } from '../auth/access.js';
 import { Database } from '../auth/db.js';
 import { OidcService } from '../auth/oidc.js';
 
@@ -22,17 +22,32 @@ export class StudioAccess implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext) {
-    const clientId = config.reeltoneClients?.STUDIO?.id ?? process.env.STUDIO_OIDC_CLIENT_ID;
+    const clientId = applicationClientId('studio');
     if (!clientId) throw new ServiceUnavailableException('Studio sign-in is not configured');
     const credential = bearer(context.switchToHttp().getRequest<Request>());
     const token = await this.oidc.provider.AccessToken.find(credential);
     if (!token?.accountId || token.clientId !== clientId) throw new UnauthorizedException('Invalid Studio access token');
 
-    const { rowCount } = await this.db.query(
-      `SELECT 1 FROM media.editors e JOIN accounts a ON a.id = e.account_id
-       WHERE e.account_id = $1 AND a.status = 'active'`, [token.accountId],
+    const { rows: [account] } = await this.db.query<{ role: AccountRole; status: AccountStatus; allowed: boolean | null }>(
+      `SELECT a.role, a.status, access.allowed FROM accounts a
+       LEFT JOIN account_client_access access ON access.account_id = a.id AND access.application = 'studio'
+       WHERE a.id = $1`, [token.accountId],
     );
-    if (!rowCount) throw new ForbiddenException('Studio editor access required');
+    if (!account || !allowsClient(account.role, account.status, 'studio', account.allowed)) {
+      throw new ForbiddenException('Studio editor access required');
+    }
+    context.switchToHttp().getResponse<Response>().locals.studioAccount = { id: token.accountId, role: account.role } satisfies StudioAccount;
+    return true;
+  }
+}
+
+export type StudioAccount = { id: string; role: AccountRole };
+
+@Injectable()
+export class AdminAccess implements CanActivate {
+  canActivate(context: ExecutionContext) {
+    const { studioAccount } = context.switchToHttp().getResponse<Response>().locals;
+    if (studioAccount?.role !== 'admin') throw new ForbiddenException('Studio administrator access required');
     return true;
   }
 }
