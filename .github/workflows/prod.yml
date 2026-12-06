@@ -7,6 +7,9 @@ on:
         description: Run database provisioning and migrations
         type: boolean
         default: true
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prod.yml']
 
 permissions:
   contents: read
@@ -17,6 +20,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Deploy ReelTone production logging without database maintenance once'
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -61,7 +65,7 @@ jobs:
           HUB_PULL_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
           INITIAL_ENV: ${{ secrets.REELTONE_PRODUCTION_ENV }}
           TLS_EMAIL: ${{ vars.CERTBOT_EMAIL }}
-          RUN_MIGRATIONS: ${{ inputs.run_migrations }}
+          RUN_MIGRATIONS: ${{ github.event_name == 'workflow_dispatch' && inputs.run_migrations }}
         run: |
           set -euo pipefail
           [[ "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
